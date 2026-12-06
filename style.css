@@ -20,3 +20,6 @@
 .sola-facets-editor { display: flex; flex-direction: column; gap: 4px; }
 .sola-facets-editor textarea { resize: vertical; min-height: 100px; }
 .sola-facets [hidden] { display: none !important; }
+
+.sola-facets-native-hidden, .sola-facets-visible-description[hidden], .sola-facets-visible-count[hidden] { display: none !important; }
+.sola-facets-visible-description { box-sizing: border-box; width: 100%; min-width: 0; }

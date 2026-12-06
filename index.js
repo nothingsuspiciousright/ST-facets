@@ -3,6 +3,7 @@ import { getContext } from '../../../extensions.js';
 import { key, listFor, selectedId, resolve, validateImport, mergeLibrary } from './facets-core.js';
 
 const NS = 'solaFacets';
+let variantField, variantCount, countTimer, countEpoch = 0, boundFacet = null;
 let root, editor, picker, status, title, nameInput, descInput, editId = null, editAvatar = '', editChat = '';
 const ctx = () => getContext();
 const avatar = () => user_avatar;
@@ -52,11 +53,74 @@ function choose(id) {
     syncDescription();
     render();
 }
+function scheduleVisibleCount(description) {
+    clearTimeout(countTimer);
+    const epoch = ++countEpoch;
+    if (!variantCount) return;
+    variantCount.textContent = '…';
+    countTimer = setTimeout(async () => {
+        try {
+            const count = description ? await ctx().getTokenCountAsync(description) : 0;
+            if (epoch === countEpoch) variantCount.textContent = String(count);
+        } catch {
+            if (epoch === countEpoch) variantCount.textContent = '—';
+        }
+    }, 350);
+}
+function updateVisibleDescription(state) {
+    const original = document.querySelector('#persona_description');
+    if (!original || !variantField) return;
+    const active = available() && !!state.facet;
+    original.classList.toggle('sola-facets-native-hidden', active);
+    variantField.hidden = !active;
+    const expand = document.querySelector('[data-for="persona_description"]');
+    if (expand) expand.classList.toggle('sola-facets-native-hidden', active);
+    const nativeCount = document.querySelector('#persona_description_token_count');
+    if (nativeCount) nativeCount.classList.toggle('sola-facets-native-hidden', active);
+    if (variantCount) variantCount.hidden = !active;
+    // Never dispatch a native input event with a facet's text.
+    if (available() && original.value !== String(base()?.description ?? '')) original.value = String(base()?.description ?? '');
+    if (!active) {
+        const wasActive = boundFacet !== null;
+        boundFacet = null;
+        clearTimeout(countTimer); ++countEpoch;
+        if (wasActive && nativeCount && available()) {
+            const description = String(base()?.description ?? '');
+            const epoch = countEpoch;
+            Promise.resolve().then(() => description ? ctx().getTokenCountAsync(description) : 0).then(count => {
+                if (epoch === countEpoch && !boundFacet && original.value === description) nativeCount.textContent = String(count);
+            }).catch(() => {});
+        }
+        return;
+    }
+    const identity = JSON.stringify([avatar(), String(chatId()), state.facet.id]);
+    if (variantField.value !== state.description || boundFacet !== identity) {
+        variantField.value = state.description;
+        variantField.scrollTop = 0;
+    }
+    boundFacet = identity;
+    variantField.setAttribute('aria-label', 'Persona description — ' + state.facet.name);
+    scheduleVisibleCount(state.description);
+}
+function saveVisibleDescription() {
+    const state = effective();
+    if (!state.facet || boundFacet !== JSON.stringify([avatar(), String(chatId()), state.facet.id])) {
+        refresh();
+        return;
+    }
+    if (state.facet.description === variantField.value) return;
+    state.facet.description = variantField.value;
+    syncDescription();
+    ctx().saveSettingsDebounced();
+    scheduleVisibleCount(variantField.value);
+    if (editId === state.facet.id && editAvatar === avatar()) descInput.value = variantField.value;
+}
 function render() {
     if (!root) return;
     const a = avatar(), enabled = available();
     title.textContent = '✧ Sola Facets' + (enabled ? ' · ' + (native().personas?.[a] || ctx().name1) : '');
     const state = effective();
+    updateVisibleDescription(state);
     picker.replaceChildren();
     picker.append(new Option('Original persona', ''));
     for (const f of listFor(settings(), a)) picker.append(new Option(f.name, f.id));
@@ -164,6 +228,20 @@ function mount() {
     editor.append(nameInput, descInput, edits);
     root.append(title, picker, status, actions, file, editor);
     anchor.insertAdjacentElement('afterend', root);
+    variantField = el('textarea', anchor.className + ' sola-facets-visible-description');
+    variantField.id = 'sola_facets_description';
+    variantField.rows = anchor.rows || 8;
+    variantField.setAttribute('autocomplete', 'off');
+    variantField.setAttribute('data-macros', '');
+    variantField.hidden = true;
+    variantField.addEventListener('input', saveVisibleDescription);
+    anchor.insertAdjacentElement('afterend', variantField);
+    const nativeCount = document.querySelector('#persona_description_token_count');
+    if (nativeCount) {
+        variantCount = el('span', 'sola-facets-visible-count', '…');
+        variantCount.hidden = true;
+        nativeCount.insertAdjacentElement('afterend', variantCount);
+    }
     render();
 }
 function refresh() { syncDescription(); mount(); render(); }
@@ -177,7 +255,10 @@ function init() {
         c.eventSource.on(event, refresh);
     }
     // After slash commands, before native prompt assembly, including dry runs.
-    c.eventSource.on(events.GENERATION_AFTER_COMMANDS, syncDescription);
+    c.eventSource.on(events.GENERATION_AFTER_COMMANDS, () => {
+        syncDescription();
+        if (variantField) updateVisibleDescription(effective());
+    });
     refresh();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true }); else init();
