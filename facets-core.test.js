@@ -12,3 +12,18 @@ const imported=validateImport({format:'sola-facets',version:1,personas:store.per
 assert.equal(mergeLibrary(store.personas,imported).skipped,3);
 assert.throws(()=>validateImport({format:'sola-facets',version:1,personas:{'avatar:a':[store.personas['avatar:a'][0],store.personas['avatar:a'][0]]}}));
 console.log('Facets core checks passed');
+
+import {normalizeName,resolveName,nameTransition} from './facets-core.js';
+const alias={id:'x',name:'Child',description:'child',personaName:'Гретель'};
+assert.equal(resolveName(alias,'Мелл'),'Гретель');
+assert.equal(resolveName({personaName:''},'Мелл'),'Мелл');
+assert.equal(normalizeName('  A\nB  '),'A B');
+const original=nameTransition({facet:alias,base:'Мелл',avatar:'a',current:'Мелл',previous:null});
+assert.equal(original.next,'Гретель');
+assert.equal(nameTransition({facet:null,base:'Мелл',avatar:'a',current:'Гретель',previous:original.owner}).next,'Мелл');
+assert.equal(nameTransition({facet:null,base:'Other',avatar:'b',current:'Other',previous:original.owner}).next,'Other');
+assert.equal(nameTransition({facet:null,base:'Мелл',avatar:'a',current:'Гретель',knownAliases:['Гретель']}).next,'Мелл');
+assert.equal(nameTransition({facet:null,base:'Мелл',avatar:'a',current:'Temporary'}).next,'Temporary');
+assert.equal(validateImport({format:'sola-facets',version:2,personas:{'avatar:a':[alias]}})['avatar:a'][0].personaName,'Гретель');
+assert.equal(validateImport({format:'sola-facets',version:1,personas:store.personas})['avatar:a'][0].personaName,'');
+console.log('Facet name checks passed');

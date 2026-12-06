@@ -23,3 +23,5 @@
 
 .sola-facets-native-hidden, .sola-facets-visible-description[hidden], .sola-facets-visible-count[hidden] { display: none !important; }
 .sola-facets-visible-description { box-sizing: border-box; width: 100%; min-width: 0; }
+
+.sola-facets-name-label { font-size:.86em; opacity:.9; }
