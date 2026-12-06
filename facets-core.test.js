@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { resolve, validateImport, mergeLibrary } from './facets-core.js';
+const store={personas:{'avatar:a':[{id:'1',name:'A',description:'first'},{id:'2',name:'B',description:'second'},{id:'3',name:'Empty',description:''}]}};
+const meta=id=>({solaFacets:{'avatar:a':id}});
+assert.equal(resolve(store,meta('1'),'a','base').description,'first');
+assert.equal(resolve(store,meta('2'),'a','base').description,'second');
+assert.equal(resolve(store,meta('3'),'a','base').description,'');
+assert.equal(resolve(store,meta('1'),'b','base B').description,'base B');
+assert.equal(resolve(store,{},'a','base').description,'base');
+assert.equal(resolve(store,meta('missing'),'a','base').missing,true);
+const imported=validateImport({format:'sola-facets',version:1,personas:store.personas});
+assert.equal(mergeLibrary(store.personas,imported).skipped,3);
+assert.throws(()=>validateImport({format:'sola-facets',version:1,personas:{'avatar:a':[store.personas['avatar:a'][0],store.personas['avatar:a'][0]]}}));
+console.log('Facets core checks passed');

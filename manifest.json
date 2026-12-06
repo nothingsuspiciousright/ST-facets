@@ -1,0 +1,11 @@
+{
+  "display_name": "Sola Facets",
+  "loading_order": 120,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "nothingsuspiciousright",
+  "version": "0.1.0",
+  "homePage": "https://github.com/nothingsuspiciousright/ST-facets"
+}
